@@ -175,7 +175,3 @@ import type { CurrentUser } from "../../../types/auth.types";
 - Do not import from other teams' module folders — only import from `src/types/`, `src/components/shared/`, and `src/config/`.
 
 ---
-
-## Questions?
-
-Reach out to Team 10 on the project Slack channel `#shell-and-platform`.
