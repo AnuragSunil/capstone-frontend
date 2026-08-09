@@ -2,7 +2,7 @@
 
 > **Branch:** `common_ui`
 > 
-> **Created by:** Shaamil Khan A
+> **Created by:** Shaamil Khan A.
 > 
 > **Stack:** React 19 · TypeScript · Vite · React Bootstrap 2 · Bootstrap 5 · React Router 7 · Sass
 
