@@ -174,4 +174,8 @@ import type { CurrentUser } from "../../../types/auth.types";
 - Strict null checks are on — handle undefined/null explicitly.
 - Do not import from other teams' module folders — only import from `src/types/`, `src/components/shared/`, and `src/config/`.
 
+<<<<<<< HEAD
 ---
+=======
+---
+>>>>>>> origin/common_ui
