@@ -1,0 +1,83 @@
+/* MessageBubble.module.scss */
+
+.bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  max-width: 85%;
+  word-break: break-word;
+  position: relative;
+}
+
+.bubble--reply {
+  background: #f0f4ff;
+  border: 1px solid #d0daf7;
+  align-self: flex-start;
+}
+
+.bubble--reply-own {
+  background: #e6f2ff;
+  border: 1px solid #b3d4f5;
+  align-self: flex-end;
+}
+
+.bubble--note {
+  background: #fff9e6;
+  border: 1px dashed #f0c040;
+  align-self: flex-start;
+}
+
+.bubble__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: #6c757d;
+  flex-wrap: wrap;
+}
+
+.bubble__author {
+  font-weight: 600;
+  color: #333;
+}
+
+.bubble__body {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.bubble__note-badge {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: #f0c040;
+  color: #5a4000;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.bubble__avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.bubble__status {
+  font-size: 0.7rem;
+  text-align: right;
+  color: #6c757d;
+}
+
+.bubble__status--failed {
+  color: #dc3545;
+}
