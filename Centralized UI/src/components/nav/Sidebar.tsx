@@ -8,8 +8,8 @@
 //     module, OR have ANY role with dataScope "ALL" (admin bypass).
 //   • Parent items are hidden only when ALL of their children are hidden.
 
-import React, { useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import Nav from "react-bootstrap/Nav";
 import { navigationModules, type NavModule } from "../../config/navigation.config";
 import type { Permission } from "../../types/auth.types";
@@ -101,11 +101,23 @@ const SidebarParentItem: React.FC<{
   mod: NavModule;
   permissions: Permission[];
   collapsed: boolean;
-}> = ({ mod, permissions, collapsed }) => {
+  isOpen: boolean;
+  onToggle: () => void;
+  onOpen: () => void;
+}> = ({ mod, permissions, collapsed, isOpen, onToggle, onOpen }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const isAncestorActive = location.pathname.startsWith(mod.path);
 
-  const [open, setOpen] = useState<boolean>(isAncestorActive);
+  const handleRowClick = () => {
+    navigate(mod.path);
+    onOpen();
+  };
+
+  const handleChevronClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onToggle();
+  };
 
   const visibleChildren = (mod.children ?? []).filter((child) =>
     isVisible(child, permissions)
@@ -142,30 +154,45 @@ const SidebarParentItem: React.FC<{
 
   return (
     <Nav.Item>
-      {/* Parent toggle button */}
-      <button
-        type="button"
+      {/* Parent toggle button & redirect link */}
+      <div
         className={[
-          "btn btn-link nav-link d-flex align-items-center justify-content-between w-100 px-3 py-2",
+          "d-flex align-items-center justify-content-between w-100 px-3 py-2",
           "text-white-50 shell-nav-link",
           isAncestorActive ? "text-white" : "",
         ].join(" ")}
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
+        onClick={handleRowClick}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleRowClick();
+          }
+        }}
+        aria-expanded={isOpen}
         aria-label={`${mod.label} section`}
+        style={{ cursor: "pointer" }}
       >
         <span className="d-flex align-items-center gap-2">
           <i className={`bi ${mod.icon} flex-shrink-0`} aria-hidden="true" />
           <span className="small text-truncate">{mod.label}</span>
         </span>
-        <i
-          className={`bi ${open ? "bi-chevron-down" : "bi-chevron-right"} small`}
-          aria-hidden="true"
-        />
-      </button>
+        <button
+          type="button"
+          className="btn btn-link p-0 text-inherit border-0 text-white-50"
+          onClick={handleChevronClick}
+          aria-label={isOpen ? `Collapse ${mod.label}` : `Expand ${mod.label}`}
+        >
+          <i
+            className={`bi ${isOpen ? "bi-chevron-down" : "bi-chevron-right"} small`}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
 
       {/* Children */}
-      {open && (
+      {isOpen && (
         <div className="ps-3">
           {visibleChildren.map((child) => (
             <SidebarLeafItem
@@ -185,6 +212,22 @@ const SidebarParentItem: React.FC<{
 // ---------------------------------------------------------------------------
 
 const Sidebar: React.FC<SidebarProps> = ({ permissions, collapsed }) => {
+  const location = useLocation();
+
+  const activeParentMod = navigationModules.find(
+    (mod) => mod.children?.length && location.pathname.startsWith(mod.path)
+  );
+
+  const [openModuleId, setOpenModuleId] = useState<string | null>(
+    () => activeParentMod?.id ?? null
+  );
+
+  useEffect(() => {
+    if (activeParentMod) {
+      setOpenModuleId(activeParentMod.id);
+    }
+  }, [location.pathname, activeParentMod]);
+
   const visibleModules = navigationModules.filter((mod) => {
     // Show parent if at least one child is visible, or the parent itself is
     if (mod.children?.length) {
@@ -208,6 +251,11 @@ const Sidebar: React.FC<SidebarProps> = ({ permissions, collapsed }) => {
             mod={mod}
             permissions={permissions}
             collapsed={collapsed}
+            isOpen={openModuleId === mod.id}
+            onToggle={() =>
+              setOpenModuleId((prev) => (prev === mod.id ? null : mod.id))
+            }
+            onOpen={() => setOpenModuleId(mod.id)}
           />
         ) : (
           <SidebarLeafItem

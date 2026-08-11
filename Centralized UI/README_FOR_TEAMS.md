@@ -1,6 +1,6 @@
 # How to Plug Your Module into the Shared Shell
 
-> **Written by Shaamil Khan A (Reports, Dashboards & Audit)**  
+> **Written by Team 10 (Reports, Dashboards & Audit) — the App Shell owners.**  
 > Last updated: v1.0
 
 ---
@@ -174,8 +174,8 @@ import type { CurrentUser } from "../../../types/auth.types";
 - Strict null checks are on — handle undefined/null explicitly.
 - Do not import from other teams' module folders — only import from `src/types/`, `src/components/shared/`, and `src/config/`.
 
-<<<<<<< HEAD
 ---
-=======
----
->>>>>>> origin/common_ui
+
+## Questions?
+
+Reach out to Team 10 on the project Slack channel `#shell-and-platform`.
