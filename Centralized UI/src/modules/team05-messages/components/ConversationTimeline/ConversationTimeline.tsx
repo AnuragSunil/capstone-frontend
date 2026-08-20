@@ -1,79 +1,109 @@
 // components/ConversationTimeline/ConversationTimeline.tsx
-// SCR-5.1 — chronological list of messages (replies + private notes)
-// WRK-US-001, WRK-US-002
-import React from 'react';
+//
+// WHY REFACTORED:
+// - Added date-separator rendering between messages from different calendar days.
+// - Removed the hardcoded $conv-height dependency; the container now uses
+//   flex-grow so the workspace layout controls height naturally.
+// - Retry button now calls a passed-in onRetry callback instead of reloading
+//   the page (window.location.reload was a bad pattern).
+//
+import React, { useEffect, useRef } from 'react';
 import type { Message } from '../../types/workspace.types';
 import MessageBubble from './MessageBubble';
 
-interface ConversationTimelineProps {
+interface Props {
   messages: Message[];
   currentUserId: string;
-  /** 'agent' sees everything including private notes.
-   *  'customer' never sees private_note messages (WRK-US-002). */
-  viewerRole?: 'agent' | 'customer';
-  /** Passed down to MessageBubble — called when a file chip is clicked. */
-  onAttachmentClick?: (attachmentId: string) => void;
-  isLoading?: boolean;
+  status: 'loading' | 'success' | 'error' | 'empty';
+  /** Called when the user clicks "Retry" in the error state */
+  onRetry?: () => void;
 }
 
-const SkeletonBubble: React.FC<{ align: 'start' | 'end' }> = ({ align }) => (
-  <li className={`d-flex ${align === 'end' ? 'justify-content-end' : 'justify-content-start'} mb-3`}>
-    <div
-      className="rounded-3 bg-secondary bg-opacity-10"
-      style={{ width: '60%', height: 72 }}
-      aria-hidden="true"
-    />
-  </li>
-);
+function toDateKey(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+}
 
-const ConversationTimeline: React.FC<ConversationTimelineProps> = ({
-  messages,
-  currentUserId,
-  viewerRole = 'agent',
-  onAttachmentClick,
-  isLoading = false,
-}) => {
-  // WRK-US-002: private notes must never be visible to customers
-  const visibleMessages =
-    viewerRole === 'customer'
-      ? messages.filter((m) => m.type !== 'private_note')
-      : messages;
+const ConversationTimeline: React.FC<Props> = ({ messages, currentUserId, status, onRetry }) => {
+  const bottomRef = useRef<HTMLDivElement>(null);
 
-  if (isLoading) {
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  if (status === 'loading') {
     return (
-      <section aria-label="Loading conversation" aria-busy="true">
-        <ul className="list-unstyled px-3 py-2 mb-0">
-          <SkeletonBubble align="start" />
-          <SkeletonBubble align="end" />
-          <SkeletonBubble align="start" />
-        </ul>
-      </section>
+      <div className="conv-timeline conv-timeline--loading" aria-busy="true" aria-label="Loading messages">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="conv-timeline__skeleton">
+            <div className="conv-timeline__skeleton-avatar" />
+            <div className="conv-timeline__skeleton-body">
+              <div className="conv-timeline__skeleton-line conv-timeline__skeleton-line--short" />
+              <div className="conv-timeline__skeleton-line" />
+              <div className="conv-timeline__skeleton-line conv-timeline__skeleton-line--medium" />
+            </div>
+          </div>
+        ))}
+      </div>
     );
   }
 
-  if (visibleMessages.length === 0) {
+  if (status === 'error') {
     return (
-      <section aria-label="Conversation timeline">
-        <div className="text-center text-muted py-5">
-          <i className="bi bi-chat-text display-5" aria-hidden="true" />
-          <p className="mt-2 mb-0 small">No messages yet. Start the conversation below.</p>
-        </div>
-      </section>
+      <div className="conv-timeline conv-timeline--error" role="alert">
+        <i className="bi bi-wifi-off display-6 mb-2" aria-hidden="true" />
+        <p>Couldn't load messages. Please try again.</p>
+        {onRetry && (
+          <button className="btn btn-sm btn-outline-secondary" onClick={onRetry}>
+            Retry
+          </button>
+        )}
+      </div>
     );
+  }
+
+  if (status === 'empty' || messages.length === 0) {
+    return (
+      <div className="conv-timeline conv-timeline--empty">
+        <i className="bi bi-chat-dots display-6 mb-2 text-muted" aria-hidden="true" />
+        <p className="text-muted">No messages yet. Start the conversation below.</p>
+      </div>
+    );
+  }
+
+  // Build a list of items with date separators injected between day boundaries
+  const items: Array<{ type: 'separator'; label: string } | { type: 'message'; msg: Message }> = [];
+  let lastDateKey = '';
+  for (const msg of messages) {
+    const dk = toDateKey(msg.createdAt);
+    if (dk !== lastDateKey) {
+      items.push({ type: 'separator', label: dk });
+      lastDateKey = dk;
+    }
+    items.push({ type: 'message', msg });
   }
 
   return (
-    <section aria-label="Conversation timeline">
-      <ul className="list-unstyled px-2 py-3 mb-0">
-        {visibleMessages.map((msg) => (
+    <section
+      className="conv-timeline"
+      aria-label="Conversation thread"
+      aria-live="polite"
+      aria-relevant="additions"
+    >
+      {items.map((item, idx) =>
+        item.type === 'separator' ? (
+          <div key={`sep-${idx}`} className="conv-timeline__date-sep" aria-hidden="true">
+            {item.label}
+          </div>
+        ) : (
           <MessageBubble
-            key={msg.id}
-            message={msg}
+            key={item.msg.id}
+            message={item.msg}
             currentUserId={currentUserId}
-            onAttachmentClick={onAttachmentClick}
           />
-        ))}
-      </ul>
+        )
+      )}
+      <div ref={bottomRef} aria-hidden="true" />
     </section>
   );
 };

@@ -1,42 +1,47 @@
 // hooks/useTicketDetail.ts
-// ─── MOCK HOOK — replace with real API fetch ────────────────────────────────
-// TODO [Backend integration]:
-//   Replace the setTimeout block below with a real fetch:
-//
-//   const res = await fetch(`/api/tickets/${ticketId}`, {
-//     headers: { Authorization: `Bearer ${token}` }, // Token from Team 1's auth context
-//   });
-//   if (!res.ok) throw new Error('Failed to load ticket');
-//   const data: TicketDetail = await res.json();
-//   setAsyncResult({ data, status: 'success' });
-//
-//   Dependencies on other teams:
-//   - Team 1: auth token / session for the Authorization header
-//   - Team 4: queue context may supply the initial ticketId
-//   API: GET /tickets/:id
-// ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
 import type { TicketDetail } from '../types/workspace.types';
-import { mockTicket } from '../mocks/mockTicket';
+import { mockTicketsById } from '../mocks/mockTicket';
+
+export type TicketDetailStatus = 'loading' | 'success' | 'error' | 'not_found';
 
 interface Result {
   data: TicketDetail | null;
-  status: 'loading' | 'success' | 'error';
+  status: TicketDetailStatus;
 }
 
+/**
+ * Simulates an async ticket fetch keyed by ticketId.
+ *
+ * - Returns `status: 'loading'` for 400 ms (simulates network round-trip).
+ * - Returns `status: 'success'` with the matching TicketDetail when found.
+ * - Returns `status: 'not_found'` for IDs not present in the mock dataset.
+ * - Returns `status: 'error'` immediately when ticketId is empty.
+ *
+ * BACKEND SWAP: replace the setTimeout body with a real fetch call:
+ *   const res = await fetch(`/api/tickets/${ticketId}`);
+ *   if (res.status === 404) return { data: null, status: 'not_found' };
+ *   if (!res.ok)            return { data: null, status: 'error' };
+ *   return { data: await res.json(), status: 'success' };
+ */
 export function useTicketDetail(ticketId: string): Result {
-  const [asyncResult, setAsyncResult] = useState<Result>({ data: null, status: 'loading' });
+  const [result, setResult] = useState<Result>({ data: null, status: 'loading' });
 
   useEffect(() => {
     if (!ticketId) return;
 
-    let cancelled = false;
+    // Reset to loading whenever ticketId changes
+    setResult({ data: null, status: 'loading' });
 
-    // TODO [Backend integration]: replace the timeout below with a real fetch
+    let cancelled = false;
     const timer = setTimeout(() => {
-      if (!cancelled) {
-        setAsyncResult({ data: mockTicket, status: 'success' });
-      }
+      if (cancelled) return;
+      const ticket = mockTicketsById[ticketId] ?? null;
+      setResult(
+        ticket
+          ? { data: ticket, status: 'success' }
+          : { data: null, status: 'not_found' }
+      );
     }, 400);
 
     return () => {
@@ -49,5 +54,5 @@ export function useTicketDetail(ticketId: string): Result {
     return { data: null, status: 'error' };
   }
 
-  return asyncResult;
+  return result;
 }

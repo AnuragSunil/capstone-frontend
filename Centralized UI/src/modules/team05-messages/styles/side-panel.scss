@@ -1,0 +1,126 @@
+// styles/side-panel.scss
+@use 'variables' as *;
+
+.ticket-side-panel {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.875rem;
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+  overflow: hidden;
+}
+
+.tsp-panel-header {
+  padding: 0.75rem 1rem;
+  background: $brand;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+
+  .tsp-panel-title {
+    font-size: 0.78rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.07em; opacity: 0.9;
+  }
+  .tsp-panel-id {
+    font-size: 0.72rem; font-family: monospace;
+    background: rgba(255,255,255,.15); padding: 0.1rem 0.4rem;
+    border-radius: $radius-sm;
+  }
+}
+
+.tsp-section {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid $border;
+  &:last-child { border-bottom: none; }
+}
+
+.tsp-section__heading {
+  font-size: 0.65rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: $text-secondary; margin: 0 0 0.45rem;
+}
+
+.tsp-customer-block {
+  display: flex; align-items: center; gap: 0.625rem;
+
+  .tsp-customer-name {
+    font-weight: 600; color: $text; font-size: 0.875rem;
+    text-decoration: none;
+    &:hover { color: $brand; text-decoration: underline; }
+  }
+  .tsp-customer-email { font-size: 0.72rem; color: $text-secondary; }
+}
+
+.tsp-select   { max-width: 100%; font-size: 0.85rem; }
+.tsp-sla      { font-size: 0.85rem; &--breached { font-weight: 700; } }
+.tsp-sla-recalc { font-size: 0.72rem; }
+
+.tsp-tags     { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tsp-tag {
+  display: inline-flex; align-items: center; gap: 0.2rem;
+  padding: 0.15rem 0.5rem;
+  background: $brand-light; color: $brand;
+  border: 1px solid $own-border;
+  border-radius: 99px; font-size: 0.73rem; font-weight: 500;
+}
+
+.tsp-custom-fields {
+  display: grid; grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.75rem; margin: 0;
+}
+.tsp-custom-fields__key   { color: $text-secondary; font-size: 0.78rem; }
+.tsp-custom-fields__value { font-size: 0.78rem; margin: 0; font-weight: 500; color: $text; }
+
+.tsp-saving {
+  font-size: 0.75rem; color: $text-secondary;
+  padding: 0.4rem 1rem;
+  display: flex; align-items: center; gap: 0.35rem;
+  border-top: 1px solid $border; background: $surface-2;
+}
+
+.tsp-assignee-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  .tsp-assignee-name { font-weight: 500; color: $text; font-size: 0.875rem; }
+}
+
+// Assignee search dropdown
+.tsp-assignee-search {
+  margin-top: 0.5rem;
+}
+.tsp-assignee-dropdown {
+  position: relative;
+  max-height: 160px;
+  overflow-y: auto;
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: $radius;
+  box-shadow: $shadow-raised;
+  margin-top: 0.3rem;
+  z-index: 100;
+}
+.tsp-assignee-option {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.83rem; cursor: pointer;
+  &:hover { background: $brand-light; }
+}
+
+// Timestamps
+.tsp-timestamps {
+  display: grid; grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.6rem; font-size: 0.72rem;
+  color: $text-secondary; margin: 0;
+}
+.tsp-timestamps__label { font-weight: 600; color: $text-secondary; }
+
+.tsp-action-btn {
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  width: 100%; padding: 0.45rem 0;
+  font-size: 0.82rem; font-weight: 500;
+  border-radius: $radius-sm;
+  transition: background 0.12s, color 0.12s;
+}

@@ -18,6 +18,13 @@ export interface TicketDetail {
   category: string;
   tags: string[];
   customFields: Record<string, string>;
+  /** ISO timestamp — populated by API; optional for mock compatibility */
+  createdAt?: string;
+  updatedAt?: string;
+  /** Latest message preview text — used in ticket list */
+  latestMessagePreview?: string;
+  /** Channel the ticket came from (email, chat, phone…) */
+  channel?: string;
 }
 
 export interface Attachment {
@@ -29,6 +36,14 @@ export interface Attachment {
   uploadedAt: string;
   visibility: 'public' | 'private';
   scanStatus: 'pending' | 'clean' | 'infected';
+  /**
+   * Blob object URL generated via URL.createObjectURL() for locally uploaded
+   * files. Undefined for attachments that came from the API (which will supply
+   * a real download URL instead). The owner of the attachment list is
+   * responsible for revoking this URL when the attachment is removed or the
+   * component unmounts to prevent memory leaks.
+   */
+  previewUrl?: string;
 }
 
 export interface Message {

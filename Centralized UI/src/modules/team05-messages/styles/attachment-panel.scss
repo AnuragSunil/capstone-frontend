@@ -1,0 +1,37 @@
+// styles/attachment-panel.scss
+@use 'variables' as *;
+
+.attachment-panel--empty {
+  display: flex; align-items: center; gap: 0.5rem;
+  color: $text-secondary; font-size: 0.85rem; padding: 0.25rem;
+}
+
+.attachment-panel__list {
+  list-style: none; padding: 0; margin: 0;
+  display: flex; flex-direction: column; gap: 0.5rem;
+}
+
+.attachment-panel__item {
+  display: flex; align-items: flex-start; gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid $border; border-radius: $radius;
+  background: $surface-2;
+  transition: border-color 0.12s, box-shadow 0.12s;
+  &:hover { border-color: $border-strong; box-shadow: $shadow-card; }
+}
+
+.attachment-panel__thumb  { flex-shrink: 0; line-height: 1; }
+.attachment-panel__meta   { flex: 1; min-width: 0; }
+.attachment-panel__filename {
+  font-size: 0.85rem; font-weight: 600; color: $text;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.attachment-panel__details { font-size: 0.72rem; color: $text-secondary; }
+.attachment-panel__actions {
+  display: flex; flex-direction: column;
+  align-items: flex-end; gap: 0.25rem; flex-shrink: 0;
+}
+
+// Preview modal content
+.attachment-preview__image-wrap { overflow: auto; max-height: 70vh; }
+.attachment-preview__image      { max-width: 100%; }

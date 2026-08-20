@@ -1,0 +1,195 @@
+// styles/workspace-overlays.scss
+// Styles for all contextual overlays triggered from SCR-5.1:
+//   SCR-5.2  ComposerModal   — reply / private note slide-up modal
+//   SCR-5.3  ActivityDrawer  — Bootstrap Offcanvas activity timeline
+//   SCR-5.4  AttachmentsModal — attachment management modal
+//   SCR-5.5  DetailsDrawer   — Bootstrap Offcanvas ticket side panel
+@use 'variables' as *;
+
+// ─── Workspace meta-strip (below header, above thread) ───────────────────────
+// One dense row: assignee · category · SLA countdown · attachment count
+.tw-meta-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+  background: $surface-2;
+  border: 1px solid $border;
+  border-radius: $radius;
+  padding: 0 0.25rem;
+  margin-bottom: 0.625rem;
+  font-size: 0.78rem;
+  overflow: hidden;
+}
+
+.tw-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.75rem;
+  color: $text-secondary;
+  border-right: 1px solid $border;
+  white-space: nowrap;
+
+  &:last-child { border-right: none; }
+
+  strong { color: $text; font-weight: 600; }
+
+  &--sla-warn  { color: #d97706; strong { color: #d97706; } }
+  &--sla-breach { color: #dc2626; strong { color: #dc2626; font-weight: 700; } }
+}
+
+.tw-meta-btn {
+  display: flex; align-items: center; gap: 0.3rem;
+  padding: 0.4rem 0.75rem;
+  background: none; border: none; border-right: 1px solid $border;
+  font-size: 0.78rem; color: $text-secondary; cursor: pointer;
+  white-space: nowrap; transition: color 0.12s, background 0.12s;
+
+  &:last-child { border-right: none; }
+  &:hover { color: $brand; background: $brand-light; }
+  &--active { color: $brand; font-weight: 600; }
+}
+
+// ─── Workspace action toolbar ─────────────────────────────────────────────────
+// Reply · Note · Attachments trigger bar below conversation thread
+.tw-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.875rem;
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: $radius;
+  flex-wrap: wrap;
+}
+
+.tw-action-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.82rem; font-weight: 500;
+  border-radius: $radius-sm;
+  border: 1px solid $border;
+  background: $surface-2; color: $text;
+  cursor: pointer; transition: all 0.12s;
+  white-space: nowrap;
+
+  &:hover { background: $brand-light; border-color: $brand; color: $brand; }
+
+  &--primary {
+    background: $brand; border-color: $brand; color: #fff;
+    &:hover { background: darken($brand, 8%); }
+  }
+
+  &--warning {
+    background: #d97706; border-color: #d97706; color: #fff;
+    &:hover { background: darken(#d97706, 8%); }
+  }
+
+  &--disabled {
+    opacity: 0.45; cursor: not-allowed;
+    pointer-events: none;
+  }
+}
+
+.tw-action-divider {
+  width: 1px; height: 1.25rem; background: $border; flex-shrink: 0;
+}
+
+// ─── Composer Modal (SCR-5.2) ────────────────────────────────────────────────
+// The Bootstrap Modal is sized large; we override the content area so the
+// textarea + toolbar sit naturally without extra whitespace.
+.composer-modal .modal-body {
+  padding: 0;
+}
+.composer-modal .modal-header {
+  padding: 0.65rem 1rem;
+  background: $surface-2;
+  border-bottom: 1px solid $border;
+}
+.composer-modal .modal-footer {
+  padding: 0;
+  border-top: none;
+}
+
+// ─── Activity Offcanvas (SCR-5.3) ───────────────────────────────────────────
+.activity-offcanvas {
+  width: 440px !important;
+
+  @media (max-width: 576px) { width: 100vw !important; }
+
+  .offcanvas-header {
+    background: $surface-2;
+    border-bottom: 1px solid $border;
+    padding: 0.65rem 1rem;
+  }
+  .offcanvas-title {
+    font-size: 0.88rem; font-weight: 700;
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .offcanvas-body { padding: 1rem; overflow-y: auto; }
+}
+
+// Recent activity preview strip (inside workspace, above action bar)
+.tw-activity-preview {
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: $radius;
+  overflow: hidden;
+}
+
+.tw-activity-preview__header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.45rem 0.875rem;
+  background: $surface-2; border-bottom: 1px solid $border;
+  font-size: 0.75rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em; color: $text-secondary;
+}
+
+.tw-activity-preview__list {
+  list-style: none; padding: 0; margin: 0;
+}
+
+.tw-activity-preview__item {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.38rem 0.875rem;
+  border-bottom: 1px solid $border; font-size: 0.78rem; color: $text;
+
+  &:last-child { border-bottom: none; }
+}
+
+.tw-activity-preview__time {
+  margin-left: auto; color: $text-secondary; font-size: 0.7rem; white-space: nowrap;
+}
+
+// ─── Attachments Modal (SCR-5.4) ────────────────────────────────────────────
+.attachments-modal .modal-header {
+  background: $surface-2; border-bottom: 1px solid $border; padding: 0.65rem 1rem;
+}
+.attachments-modal .modal-body {
+  padding: 1rem;
+}
+
+// ─── Details Offcanvas (SCR-5.5) ─────────────────────────────────────────────
+.details-offcanvas {
+  width: 320px !important;
+
+  @media (max-width: 576px) { width: 100vw !important; }
+
+  .offcanvas-header {
+    background: $brand; color: #fff; padding: 0.65rem 1rem;
+  }
+  .offcanvas-title {
+    font-size: 0.85rem; font-weight: 700;
+  }
+  .offcanvas-body { padding: 0; overflow-y: auto; }
+}
+
+// ─── Closed-ticket banner ────────────────────────────────────────────────────
+.tw-closed-banner {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.45rem 0.875rem;
+  background: #f3f4f6; border: 1px solid #d1d5db;
+  border-radius: $radius; font-size: 0.82rem; color: #4b5563;
+  margin-bottom: 0.625rem;
+}

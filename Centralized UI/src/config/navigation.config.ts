@@ -243,6 +243,22 @@ export const navigationModules: NavModule[] = [
   },
 
   // ── Team 5 · Messages, Notes, Attachments & Activity ─────────────────────
+  //
+  // ROUTING NOTE — why no children[] and no wildcard:
+  //
+  // The shell's buildRoute() strips only the leading slash from mod.path and
+  // nests child segments under the parent. A child path "/conversations/:ticketId"
+  // becomes "conversations/:ticketId" nested under "conversations", which React
+  // Router resolves as /conversations/conversations/:ticketId — a 404.
+  //
+  // Additionally, a parent route with children[] requires <Outlet/> in the
+  // parent element for children to mount. MessagesHome renders content directly.
+  //
+  // SOLUTION: Sub-routing is handled entirely inside the Team 5 module.
+  // MessagesHome renders either TicketListPage or TicketWorkspace based on a
+  // selectedTicketId state — no URL param needed. The shell only needs to know
+  // about /conversations as a single stable leaf route. The sidebar NavLink
+  // navigates to /conversations and MessagesHome handles the rest internally.
   {
     id: "conversations",
     label: "Conversations",
