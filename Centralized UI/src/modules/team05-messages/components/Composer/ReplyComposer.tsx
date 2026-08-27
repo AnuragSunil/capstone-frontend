@@ -12,7 +12,7 @@
 // 5. KEPT: ModeTabs, MentionPicker, AttachmentUploader, canned responses,
 //    Ctrl+Enter shortcut — all preserved.
 //
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import ModeTabs, { type ComposerMode } from './ModeTabs';
@@ -21,6 +21,7 @@ import AttachmentUploader from './AttachmentUploader';
 import { useDraftAutosave } from '../../hooks/useDraftAutosave';
 import { useMentions } from '../../hooks/useMentions';
 import type { UserRef } from '../../types/workspace.types';
+import { fetchDraft, saveDraft, deleteDraft } from '../../api/apiClient';
 
 const MAX_BODY_LENGTH = 5000;
 const WARN_THRESHOLD  = 0.8; // show yellow warning at 80% of max
@@ -37,6 +38,11 @@ interface Props {
   onSend: (mode: ComposerMode, body: string, attachments: File[]) => Promise<void>;
   /** Pre-selects the reply or note tab when the modal opens. Defaults to 'reply'. */
   initialMode?: ComposerMode;
+  /**
+   * Called whenever the user switches between Reply and Private Note tabs.
+   * ComposerModal uses this to keep its header title in sync with the active mode.
+   */
+  onModeChange?: (mode: ComposerMode) => void;
 }
 
 // ── Selection-aware formatting helper ───────────────────────────────────────
@@ -66,8 +72,13 @@ function applyFormat(
   return next;
 }
 
-const ReplyComposer: React.FC<Props> = ({ ticketId, canReply, onSend, initialMode = 'reply' }) => {
+const ReplyComposer: React.FC<Props> = ({ ticketId, canReply, onSend, initialMode = 'reply', onModeChange }) => {
   const [mode, setMode]             = useState<ComposerMode>(initialMode);
+
+  const handleModeChange = (next: ComposerMode) => {
+    setMode(next);
+    onModeChange?.(next);
+  };
   const [body, setBody]             = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sending, setSending]       = useState(false);
@@ -75,6 +86,21 @@ const ReplyComposer: React.FC<Props> = ({ ticketId, canReply, onSend, initialMod
   const [savedAt, setSavedAt]       = useState<string | null>(null);
   const [showCanned, setShowCanned] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // ── Load existing draft on mount ──────────────────────────────────────────
+  useEffect(() => {
+    if (!canReply) return;
+    fetchDraft(ticketId).then((draft) => {
+      if (draft && draft.bodyText) {
+        setBody(draft.bodyText);
+        // Backend stores mode as "REPLY" | "PRIVATE_NOTE" (field name: `mode`)
+        if (draft.mode === 'PRIVATE_NOTE') setMode('note');
+      }
+    }).catch(() => {
+      // Ignore — draft is best-effort
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticketId]);
 
   const { isOpen: mentionOpen, suggestions, handleTextChange, pickMention, closePicker } = useMentions();
 
@@ -100,17 +126,23 @@ const ReplyComposer: React.FC<Props> = ({ ticketId, canReply, onSend, initialMod
   };
 
   // ── Draft autosave ──────────────────────────────────────────────────────────
-  // Abstracted: swap the console.info for a real POST /api/tickets/:id/draft
-  // call without touching the hook or the component render logic.
+  // Persists to PUT /tickets/:id/draft via the apiClient; updates the "Saved at"
+  // indicator on success and silently discards errors (best-effort save).
   const handleSaveDraft = useCallback(
     (content: string) => {
-      // TODO (Team 5 / API integration): POST /api/tickets/${ticketId}/draft
-      // For now just surface the "Saved" indicator in the UI.
-      if (content.trim()) {
-        setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-      }
+      if (!content.trim()) return;
+      // Backend DraftMode uses "PRIVATE_NOTE" where the composer uses "note"
+      const backendMode: 'REPLY' | 'INTERNAL_NOTE' =
+        mode === 'note' ? 'INTERNAL_NOTE' : 'REPLY';
+      saveDraft(ticketId, { bodyText: content, messageType: backendMode })
+        .then(() => {
+          setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        })
+        .catch(() => {
+          // Silent failure — draft save is best-effort
+        });
     },
-    [ticketId]
+    [ticketId, mode]
   );
 
   useDraftAutosave({ content: body, onSave: handleSaveDraft, disabled: !canReply });
@@ -128,6 +160,8 @@ const ReplyComposer: React.FC<Props> = ({ ticketId, canReply, onSend, initialMod
       setBody('');
       setAttachments([]);
       setSavedAt(null);
+      // Remove draft from backend after successful send — fire-and-forget
+      deleteDraft(ticketId).catch(() => { /* best-effort */ });
     } catch {
       setSendError('Failed to send. Please try again.');
     } finally {
@@ -180,7 +214,7 @@ const ReplyComposer: React.FC<Props> = ({ ticketId, canReply, onSend, initialMod
 
   return (
     <div className={`reply-composer ${isNote ? 'reply-composer--note' : ''}`} aria-label="Message composer">
-      <ModeTabs activeMode={mode} onChange={setMode} disabled={!canReply} />
+      <ModeTabs activeMode={mode} onChange={handleModeChange} disabled={!canReply} />
 
       <div
         className="reply-composer__panel"
@@ -249,7 +283,13 @@ const ReplyComposer: React.FC<Props> = ({ ticketId, canReply, onSend, initialMod
               <i className="bi bi-chat-square-quote" aria-hidden="true" />
             </button>
             {showCanned && (
-              <ul className="composer-canned-dropdown" role="listbox" aria-label="Canned responses">
+              <ul
+                className="composer-canned-dropdown"
+                role="listbox"
+                aria-label="Canned responses"
+                // Escape key closes the dropdown and returns focus to the button
+                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setShowCanned(false); textareaRef.current?.focus(); } }}
+              >
                 {CANNED_RESPONSES.map((cr) => (
                   <li key={cr.id} role="option" aria-selected={false}>
                     <button
@@ -304,7 +344,7 @@ const ReplyComposer: React.FC<Props> = ({ ticketId, canReply, onSend, initialMod
         {/* Footer row */}
         <div className="reply-composer__footer">
           <div className="reply-composer__footer-left">
-            <AttachmentUploader onFilesReady={setAttachments} />
+            <AttachmentUploader onFilesReady={setAttachments} ticketId={ticketId} />
           </div>
 
           <div className="reply-composer__footer-right">

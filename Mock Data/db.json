@@ -1,0 +1,247 @@
+{
+    "currentUser": {
+        "id": "USR001",
+        "employeeCode": "EMP001",
+        "firstName": "Vaibhav",
+        "lastName": "Prakash",
+        "email": "vaibhav@company.com",
+        "roleId": "ROL003",
+        "teamId": "TEAM001",
+        "status": "ACTIVE"
+    },
+    "users": [
+        {
+            "id": "USR001",
+            "employeeCode": "EMP001",
+            "firstName": "Vaibhav",
+            "lastName": "Prakash",
+            "email": "vaibhav@company.com",
+            "roleId": "ROL003",
+            "teamId": "TEAM001",
+            "status": "ACTIVE"
+        },
+        {
+            "id": "USR002",
+            "employeeCode": "EMP002",
+            "firstName": "Rahul",
+            "lastName": "Sharma",
+            "email": "rahul@company.com",
+            "roleId": "ROL003",
+            "teamId": "TEAM001",
+            "status": "ACTIVE"
+        },
+        {
+            "id": "USR003",
+            "employeeCode": "EMP003",
+            "firstName": "Priya",
+            "lastName": "Nair",
+            "email": "priya@company.com",
+            "roleId": "ROL002",
+            "teamId": "TEAM001",
+            "status": "ACTIVE"
+        },
+        {
+            "id": "USR004",
+            "employeeCode": "EMP004",
+            "firstName": "Ankit",
+            "lastName": "Verma",
+            "email": "ankit@company.com",
+            "roleId": "ROL001",
+            "teamId": "TEAM004",
+            "status": "ACTIVE"
+        }
+    ],
+    "roles": [
+        {
+            "id": "ROL001",
+            "name": "Administrator",
+            "code": "ADMIN"
+        },
+        {
+            "id": "ROL002",
+            "name": "Support Manager",
+            "code": "SUPPORT_MANAGER"
+        },
+        {
+            "id": "ROL003",
+            "name": "Support Engineer",
+            "code": "SUPPORT_ENGINEER"
+        },
+        {
+            "id": "ROL004",
+            "name": "Customer",
+            "code": "CUSTOMER"
+        }
+    ],
+    "supportTeams": [
+        {
+            "id": "TEAM001",
+            "name": "L1 Support",
+            "managerId": "USR003"
+        },
+        {
+            "id": "TEAM002",
+            "name": "L2 Support",
+            "managerId": "USR004"
+        },
+        {
+            "id": "TEAM003",
+            "name": "Infrastructure"
+        },
+        {
+            "id": "TEAM004",
+            "name": "Application Support"
+        }
+    ],
+    "organizations": [
+        {
+            "id": "ORG001",
+            "organizationCode": "ORG001",
+            "name": "ABC Technologies Pvt Ltd",
+            "industry": "Software",
+            "customerTier": "Gold",
+            "status": "ACTIVE"
+        },
+        {
+            "id": "ORG002",
+            "organizationCode": "ORG002",
+            "name": "XYZ Manufacturing Ltd",
+            "industry": "Manufacturing",
+            "customerTier": "Silver",
+            "status": "ACTIVE"
+        }
+    ],
+    "customers": [
+        {
+            "id": "CUS001",
+            "customerNumber": "CUST-1001",
+            "organizationId": "ORG001",
+            "firstName": "John",
+            "lastName": "Doe",
+            "email": "john.doe@abctech.com",
+            "phone": "9876543210",
+            "status": "ACTIVE"
+        },
+        {
+            "id": "CUS002",
+            "customerNumber": "CUST-1002",
+            "organizationId": "ORG002",
+            "firstName": "Emily",
+            "lastName": "Carter",
+            "email": "emily@xyz.com",
+            "phone": "9876543211",
+            "status": "ACTIVE"
+        }
+    ],
+    "contacts": [
+        {
+            "id": "CON001",
+            "organizationId": "ORG001",
+            "firstName": "Rakesh",
+            "lastName": "Sharma",
+            "email": "rakesh@abctech.com",
+            "phone": "9999999999",
+            "designation": "IT Manager",
+            "isPrimary": true
+        },
+        {
+            "id": "CON002",
+            "organizationId": "ORG002",
+            "firstName": "Neha",
+            "lastName": "Singh",
+            "email": "neha@xyz.com",
+            "phone": "9999999998",
+            "designation": "IT Administrator",
+            "isPrimary": true
+        }
+    ],
+    "assets": [
+        {
+            "id": "AST001",
+            "organizationId": "ORG001",
+            "customerId": "CUS001",
+            "assetTag": "LAPTOP-001",
+            "productName": "Dell Latitude 7440",
+            "serialNumber": "SN123456",
+            "status": "ACTIVE"
+        },
+        {
+            "id": "AST002",
+            "organizationId": "ORG002",
+            "customerId": "CUS002",
+            "assetTag": "SERVER-001",
+            "productName": "Dell PowerEdge R750",
+            "serialNumber": "SN654321",
+            "status": "ACTIVE"
+        }
+    ],
+    "tickets": [
+        {
+            "id": "TKT001",
+            "ticketNumber": "INC-1001",
+            "subject": "Unable to login to VPN",
+            "description": "User receives authentication error while connecting to the corporate VPN.",
+            "ticketType": "Incident",
+            "category": "Network",
+            "priority": "High",
+            "status": "Open",
+            "source": "Portal",
+            "customerId": "CUS001",
+            "organizationId": "ORG001",
+            "contactId": "CON001",
+            "assetId": "AST001",
+            "assignedAgentId": "USR002",
+            "assignedTeamId": "TEAM001",
+            "createdBy": "CUS001",
+            "createdAt": "2026-08-08T09:00:00Z",
+            "updatedAt": "2026-08-08T09:15:00Z"
+        },
+        {
+            "id": "TKT002",
+            "ticketNumber": "SR-1002",
+            "subject": "Password Reset Request",
+            "description": "Customer forgot password and cannot access the portal.",
+            "ticketType": "Service Request",
+            "category": "Access Management",
+            "priority": "Medium",
+            "status": "In Progress",
+            "source": "Email",
+            "customerId": "CUS002",
+            "organizationId": "ORG002",
+            "contactId": "CON002",
+            "assetId": "AST002",
+            "assignedAgentId": "USR001",
+            "assignedTeamId": "TEAM001",
+            "createdBy": "CUS002",
+            "createdAt": "2026-08-08T08:30:00Z",
+            "updatedAt": "2026-08-08T10:00:00Z"
+        },
+        {
+            "id": "TKT003",
+            "ticketNumber": "INC-1003",
+            "subject": "Printer is Offline",
+            "description": "Office printer is not reachable over the network.",
+            "ticketType": "Incident",
+            "category": "Hardware",
+            "priority": "Low",
+            "status": "Pending",
+            "source": "Phone",
+            "customerId": "CUS001",
+            "organizationId": "ORG001",
+            "contactId": "CON001",
+            "assetId": "AST001",
+            "assignedAgentId": "USR002",
+            "assignedTeamId": "TEAM001",
+            "createdBy": "CUS001",
+            "createdAt": "2026-08-07T15:20:00Z",
+            "updatedAt": "2026-08-08T09:45:00Z"
+        }
+    ],
+    "workflowDefinitions": [],
+    "slaPolicies": [],
+    "knowledgeArticles": [],
+    "incidents": [],
+    "statuses": [],
+    "priorities": [],
+    "categories": []
+}

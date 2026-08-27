@@ -45,7 +45,10 @@
   border: 1px solid $border;
   border-radius: $radius-lg;
   box-shadow: $shadow-card;
-  overflow: hidden;
+  // overflow-x:auto ensures the table scrolls horizontally on narrow viewports
+  // instead of being clipped (was overflow:hidden which hid content).
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .ticket-list-page__table {

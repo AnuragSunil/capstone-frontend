@@ -6,6 +6,8 @@ import Button from 'react-bootstrap/Button';
 import Alert from 'react-bootstrap/Alert';
 import Form from 'react-bootstrap/Form';
 import type { Attachment } from '../../types/workspace.types';
+// ScanBadge is imported from shared — the local duplicate has been removed.
+import ScanBadge from '../shared/ScanBadge';
 
 interface Props {
   attachments: Attachment[];
@@ -28,14 +30,6 @@ function formatSize(bytes: number): string {
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
 }
-
-const ScanBadge: React.FC<{ status: Attachment['scanStatus'] }> = ({ status }) => {
-  if (status === 'clean')
-    return <Badge bg="success" className="ms-2"><i className="bi bi-shield-check me-1" aria-hidden="true" />Clean</Badge>;
-  if (status === 'infected')
-    return <Badge bg="danger" className="ms-2"><i className="bi bi-bug-fill me-1" aria-hidden="true" />Malware detected</Badge>;
-  return <Badge bg="secondary" className="ms-2"><i className="bi bi-hourglass-split me-1" aria-hidden="true" />Scanning…</Badge>;
-};
 
 const AttachmentPreview: React.FC<Props> = ({ attachments, canManage, onVisibilityToggle, onDelete }) => {
   const [previewId, setPreviewId] = useState<string | null>(null);

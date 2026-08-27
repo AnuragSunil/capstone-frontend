@@ -44,9 +44,14 @@ import ActivityDrawer   from '../components/overlays/ActivityDrawer';
 import AttachmentsModal from '../components/overlays/AttachmentsModal';
 import DetailsDrawer    from '../components/overlays/DetailsDrawer';
 
-import { mockMessagesByTicketId    } from '../mocks/mockMessages';
-import { mockActivitiesByTicketId  } from '../mocks/mockActivities';
-import { mockAttachmentsByTicketId } from '../mocks/mockAttachments';
+import {
+  fetchMessages, createMessage, fetchActivities, fetchAttachments,
+  updateTicket as apiUpdateTicket, deleteAttachment as apiDeleteAttachment,
+  followTicket as apiFollowTicket, unfollowTicket as apiUnfollowTicket,
+  ApiError,
+} from '../api/apiClient';
+import type { RawMessageCreate } from '../api/apiClient';
+import { adaptMessages, adaptActivities, adaptAttachments, adaptTicket } from '../api/adapters';
 
 import type { Message, Attachment, TicketDetail, ActivityEvent } from '../types/workspace.types';
 import type { ComposerMode } from '../components/Composer/ModeTabs';
@@ -113,27 +118,84 @@ const TicketWorkspace: React.FC<Props> = ({ ticketId, onBack }) => {
   // ── Data ──────────────────────────────────────────────────────────────────
   const { data: ticket, status: ticketStatus } = useTicketDetail(ticketId);
 
-  // Seed per-ticket mock data. Falls back to empty arrays for unknown IDs so
-  // the not_found guard below handles display before state is ever used.
-  const [messages,    setMessages]    = useState<Message[]>(() => mockMessagesByTicketId[ticketId]    ?? []);
-  const [attachments, setAttachments] = useState<Attachment[]>(() => mockAttachmentsByTicketId[ticketId] ?? []);
-  const [activities,  setActivities]  = useState<ActivityEvent[]>(() => mockActivitiesByTicketId[ticketId] ?? []);
+  const [messages,    setMessages]    = useState<Message[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [activities,  setActivities]  = useState<ActivityEvent[]>([]);
   const [localTicket, setLocalTicket] = useState<TicketDetail | null>(null);
 
-  // ── Reset per-ticket state whenever the active ticket changes ────────────
-  // This ensures that navigating back to the list and reopening a different
-  // ticket always shows that ticket's own conversation, not a stale one.
+  // Loading states for async collections
+  const [msgStatus,  setMsgStatus]  = useState<'loading'|'success'|'error'>('loading');
+
+  // ── Load per-ticket live data whenever ticketId or ticket-load status changes
   useEffect(() => {
-    setMessages(mockMessagesByTicketId[ticketId]    ?? []);
-    setAttachments(mockAttachmentsByTicketId[ticketId] ?? []);
-    setActivities(mockActivitiesByTicketId[ticketId]  ?? []);
+    // Reset on every ticket change before the async fetches complete
+    setMessages([]);
+    setAttachments([]);
+    setActivities([]);
     setLocalTicket(null);
-  }, [ticketId]);
+    setMsgStatus('loading');
+
+    if (!ticketId || ticketStatus === 'loading') return;
+    // Don't fetch sub-resources if the ticket itself wasn't found or errored
+    if (ticketStatus === 'not_found' || ticketStatus === 'error') {
+      setMsgStatus('error');
+      return;
+    }
+
+    let cancelled = false;
+
+    // Fetch all three collections in parallel; each fails independently
+    Promise.allSettled([
+      fetchMessages(ticketId),
+      fetchActivities(ticketId),
+      fetchAttachments(ticketId),
+    ]).then(([msgResult, actResult, attResult]) => {
+      if (cancelled) return;
+
+      if (msgResult.status === 'fulfilled') {
+        setMessages(adaptMessages(msgResult.value));
+        setMsgStatus('success');
+      } else {
+        setMsgStatus('error');
+      }
+
+      if (actResult.status === 'fulfilled') {
+        setActivities(adaptActivities(actResult.value));
+      }
+
+      if (attResult.status === 'fulfilled') {
+        setAttachments(adaptAttachments(attResult.value));
+      }
+    });
+
+    return () => { cancelled = true; };
+  }, [ticketId, ticketStatus]);
 
   const effectiveTicket = localTicket ?? ticket;
   const canReply = effectiveTicket?.status !== 'closed';
   const canEdit  = effectiveTicket?.status !== 'closed';
   const isClosed = effectiveTicket?.status === 'closed' || effectiveTicket?.status === 'resolved';
+
+  // ── Follow / watcher state ─────────────────────────────────────────────────
+  const [isFollowing, setIsFollowing] = useState(false);
+
+  const handleFollowToggle = useCallback(
+    async (following: boolean) => {
+      setIsFollowing(following);
+      try {
+        if (following) {
+          await apiFollowTicket(ticketId);
+        } else {
+          // unfollowTicket requires the user's backend ID in the path
+          await apiUnfollowTicket(ticketId, currentUser.id);
+        }
+      } catch {
+        // Roll back UI state on failure
+        setIsFollowing(!following);
+      }
+    },
+    [ticketId, currentUser.id]
+  );
 
   // ── Overlay visibility state (SCR-5.2 → 5.5) ─────────────────────────────
   // Each overlay is independently toggled; only the triggered one opens.
@@ -159,9 +221,10 @@ const TicketWorkspace: React.FC<Props> = ({ ticketId, onBack }) => {
     };
   }, []);
 
-  // ── Send handler ──────────────────────────────────────────────────────────
+  // ── Send handler — optimistic append + backend persist ───────────────────
   const handleSend = useCallback(
     async (mode: ComposerMode, body: string, files: File[]) => {
+      // Build local blob-URL attachments for instant preview
       const uploaded: Attachment[] = files.map((f) => {
         const previewUrl = URL.createObjectURL(f);
         blobUrlsRef.current.add(previewUrl);
@@ -172,24 +235,47 @@ const TicketWorkspace: React.FC<Props> = ({ ticketId, onBack }) => {
         };
       });
 
-      const newMsg: Message = {
-        id: makeId('msg'), ticketId,
+      // Optimistic message for instant UI feedback
+      const optimisticId = makeId('msg');
+      const optimisticMsg: Message = {
+        id: optimisticId, ticketId,
         type: mode === 'note' ? 'private_note' : 'reply',
         author: currentUser, body, mentions: [],
-        attachments: uploaded, createdAt: nowIso(), status: 'sent',
+        attachments: uploaded, createdAt: nowIso(), status: 'sending',
       };
 
-      setMessages((prev) => [...prev, newMsg]);
+      setMessages((prev) => [...prev, optimisticMsg]);
       if (uploaded.length) setAttachments((prev) => [...prev, ...uploaded]);
       setActivities((prev) => [...prev, makeReplyEvent(currentUser, mode === 'note' ? 'note' : 'reply')]);
+
+      // Persist to backend
+      try {
+        const payload: RawMessageCreate = {
+          messageType: mode === 'note' ? 'INTERNAL_NOTE' : 'REPLY',
+          bodyText: body,
+        };
+        const saved = await createMessage(ticketId, payload);
+        // Replace optimistic entry with the confirmed server ID
+        setMessages((prev) => prev.map((m) =>
+          m.id === optimisticId
+            ? { ...m, id: saved._id, status: 'sent' as const }
+            : m
+        ));
+      } catch {
+        // Mark the optimistic message as failed — agent can see it and retry
+        setMessages((prev) => prev.map((m) =>
+          m.id === optimisticId ? { ...m, status: 'failed' as const } : m
+        ));
+      }
     },
     [ticketId, currentUser]
   );
 
-  // ── Ticket field update handler (unchanged) ───────────────────────────────
+  // ── Ticket field update — optimistic + backend persist ────────────────────
   const handleTicketUpdate = useCallback(
     async (changes: Partial<TicketDetail>) => {
       const prev = localTicket ?? ticket;
+      // Apply optimistically immediately
       setLocalTicket({ ...(prev!), ...changes });
 
       if (changes.status && prev?.status !== changes.status) {
@@ -205,8 +291,23 @@ const TicketWorkspace: React.FC<Props> = ({ ticketId, onBack }) => {
           timestamp: nowIso(), correlationId: makeId('corr'),
         }]);
       }
+
+      // Persist status / priority changes to backend
+      try {
+        const apiChanges: Record<string, string> = {};
+        if (changes.status)   apiChanges['status']   = changes.status.toUpperCase();
+        if (changes.priority) apiChanges['priority'] = changes.priority.toUpperCase();
+        if (Object.keys(apiChanges).length > 0) {
+          const raw = await apiUpdateTicket(ticketId, apiChanges);
+          // Sync confirmed server state (keeps optimistic + server in agreement)
+          setLocalTicket(adaptTicket(raw));
+        }
+      } catch {
+        // On failure roll back to the last known good state
+        setLocalTicket(prev ?? null);
+      }
     },
-    [ticket, localTicket, currentUser]
+    [ticket, localTicket, currentUser, ticketId]
   );
 
   const handleVisibilityToggle = useCallback(
@@ -225,6 +326,13 @@ const TicketWorkspace: React.FC<Props> = ({ ticketId, onBack }) => {
       }
       return prev.filter((a) => a.id !== attachmentId);
     });
+    // Fire-and-forget backend delete (only for persisted attachments, not local blob-only)
+    // Local attachments have IDs starting with 'att-'; skip those.
+    if (!attachmentId.startsWith('att-')) {
+      apiDeleteAttachment(attachmentId).catch(() => {
+        // Backend delete failed silently — local state already reflects removal
+      });
+    }
   }, []);
 
   // ── Loading / error ───────────────────────────────────────────────────────
@@ -399,7 +507,7 @@ const TicketWorkspace: React.FC<Props> = ({ ticketId, onBack }) => {
         <ConversationTimeline
           messages={messages}
           currentUserId={currentUser.id}
-          status="success"
+          status={msgStatus}
         />
       </div>
 
@@ -568,14 +676,11 @@ const TicketWorkspace: React.FC<Props> = ({ ticketId, onBack }) => {
         canEdit={canEdit}
         currentUserId={currentUser.id}
         currentUserName={currentUser.name}
+        isFollowing={isFollowing}
         onUpdate={handleTicketUpdate}
-        onFollowToggle={(following) => {
-          // TODO (Team 7): persist via notification API
-          console.info('[follow]', following ? 'subscribed' : 'unsubscribed', ticketId);
-        }}
+        onFollowToggle={handleFollowToggle}
         onLinkRecord={() => {
-          // TODO: open a cross-module record picker
-          console.info('[link-record] placeholder for', ticketId);
+          // TODO: open a cross-module record picker — placeholder
         }}
         onHide={() => setDetailsOpen(false)}
       />

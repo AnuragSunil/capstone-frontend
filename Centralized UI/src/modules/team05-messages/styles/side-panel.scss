@@ -106,7 +106,8 @@
   display: flex; align-items: center; gap: 0.5rem;
   padding: 0.4rem 0.75rem;
   font-size: 0.83rem; cursor: pointer;
-  &:hover { background: $brand-light; }
+  &:hover,
+  &--active { background: $brand-light; outline: 2px solid $brand; outline-offset: -2px; }
 }
 
 // Timestamps
@@ -117,10 +118,5 @@
 }
 .tsp-timestamps__label { font-weight: 600; color: $text-secondary; }
 
-.tsp-action-btn {
-  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
-  width: 100%; padding: 0.45rem 0;
-  font-size: 0.82rem; font-weight: 500;
-  border-radius: $radius-sm;
-  transition: background 0.12s, color 0.12s;
-}
+// .tsp-action-btn was dead code — the quick actions section now uses Bootstrap
+// Button components directly. Removed to prevent CSS confusion.

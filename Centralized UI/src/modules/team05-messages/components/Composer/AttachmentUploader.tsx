@@ -12,6 +12,7 @@
 import React, { useRef, useState, useCallback } from 'react';
 import ProgressBar from 'react-bootstrap/ProgressBar';
 import Alert from 'react-bootstrap/Alert';
+import { uploadAttachment } from '../../api/apiClient';
 
 const MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = [
@@ -32,13 +33,15 @@ interface PendingFile {
 
 interface Props {
   onFilesReady: (files: File[]) => void;
+  /** When provided, files are immediately uploaded to the backend on selection */
+  ticketId?: string;
 }
 
 function makeId(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
-const AttachmentUploader: React.FC<Props> = ({ onFilesReady }) => {
+const AttachmentUploader: React.FC<Props> = ({ onFilesReady, ticketId }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -69,31 +72,54 @@ const AttachmentUploader: React.FC<Props> = ({ onFilesReady }) => {
         validEntries.push({ id, file });
       });
 
-      // Register valid files in the ref before kicking off intervals
+      // Register valid files in the ref before kicking off progress tracking
       validEntries.forEach(({ id, file }) => validFilesRef.current.set(id, file));
 
       setPending((prev) => [...prev, ...newItems]);
 
-      // Simulate upload progress per valid file; fire onFilesReady when ALL complete
-      validEntries.forEach(({ id }) => {
-        let prog = 0;
-        const interval = setInterval(() => {
-          prog = Math.min(prog + 20, 100);
-          setPending((prev) =>
-            prev.map((p) => (p.id === id ? { ...p, progress: prog } : p))
-          );
-          if (prog === 100) {
-            clearInterval(interval);
-            completedRef.current.add(id);
-            // Fire onFilesReady when every valid pending file has completed
-            if (completedRef.current.size === validFilesRef.current.size) {
-              onFilesReady(Array.from(validFilesRef.current.values()));
+      if (ticketId) {
+        // ── Real upload to backend ──────────────────────────────────────────
+        // Drive progress: 0 → 40 (sending) → 100 (done) or error
+        validEntries.forEach(({ id, file }) => {
+          // Show partial progress immediately
+          setPending((prev) => prev.map((p) => (p.id === id ? { ...p, progress: 40 } : p)));
+
+          uploadAttachment(file, ticketId)
+            .then(() => {
+              setPending((prev) => prev.map((p) => (p.id === id ? { ...p, progress: 100 } : p)));
+              completedRef.current.add(id);
+              if (completedRef.current.size === validFilesRef.current.size) {
+                onFilesReady(Array.from(validFilesRef.current.values()));
+              }
+            })
+            .catch(() => {
+              setPending((prev) =>
+                prev.map((p) => (p.id === id ? { ...p, progress: 0, error: 'Upload failed — please retry' } : p))
+              );
+              validFilesRef.current.delete(id);
+            });
+        });
+      } else {
+        // ── Simulated progress (no ticketId available yet, e.g. new ticket) ─
+        validEntries.forEach(({ id }) => {
+          let prog = 0;
+          const interval = setInterval(() => {
+            prog = Math.min(prog + 20, 100);
+            setPending((prev) =>
+              prev.map((p) => (p.id === id ? { ...p, progress: prog } : p))
+            );
+            if (prog === 100) {
+              clearInterval(interval);
+              completedRef.current.add(id);
+              if (completedRef.current.size === validFilesRef.current.size) {
+                onFilesReady(Array.from(validFilesRef.current.values()));
+              }
             }
-          }
-        }, 200);
-      });
+          }, 200);
+        });
+      }
     },
-    [onFilesReady]
+    [onFilesReady, ticketId]
   );
 
   const removeFile = (id: string) => {

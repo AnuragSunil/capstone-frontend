@@ -19,6 +19,8 @@ interface Props {
   canEdit: boolean;
   currentUserId: string;
   currentUserName: string;
+  /** Controlled follow state — when provided, TicketSidePanel uses it */
+  isFollowing?: boolean;
   onUpdate: (changes: Partial<TicketDetail>) => Promise<void>;
   onFollowToggle?: (following: boolean) => void;
   onLinkRecord?: () => void;
@@ -31,6 +33,7 @@ const DetailsDrawer: React.FC<Props> = ({
   canEdit,
   currentUserId,
   currentUserName,
+  isFollowing,
   onUpdate,
   onFollowToggle,
   onLinkRecord,
@@ -58,6 +61,7 @@ const DetailsDrawer: React.FC<Props> = ({
         canEdit={canEdit}
         currentUserId={currentUserId}
         currentUserName={currentUserName}
+        isFollowing={isFollowing}
         onUpdate={onUpdate}
         onFollowToggle={onFollowToggle}
         onLinkRecord={onLinkRecord}

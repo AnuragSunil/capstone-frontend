@@ -1,0 +1,27 @@
+{
+  "/api/me": "/currentUser",
+
+  "/api/users": "/users",
+  "/api/users/:id": "/users/:id",
+
+  "/api/roles": "/roles",
+  "/api/roles/:id": "/roles/:id",
+
+  "/api/support-teams": "/supportTeams",
+  "/api/support-teams/:id": "/supportTeams/:id",
+
+  "/api/customers": "/customers",
+  "/api/customers/:id": "/customers/:id",
+
+  "/api/organizations": "/organizations",
+  "/api/organizations/:id": "/organizations/:id",
+
+  "/api/contacts": "/contacts",
+  "/api/contacts/:id": "/contacts/:id",
+
+  "/api/assets": "/assets",
+  "/api/assets/:id": "/assets/:id",
+
+  "/api/tickets": "/tickets",
+  "/api/tickets/:id": "/tickets/:id"
+}

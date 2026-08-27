@@ -1,7 +1,9 @@
 // hooks/useTicketDetail.ts
 import { useEffect, useState } from 'react';
 import type { TicketDetail } from '../types/workspace.types';
-import { mockTicketsById } from '../mocks/mockTicket';
+import { fetchTicket } from '../api/apiClient';
+import { adaptTicket } from '../api/adapters';
+import { ApiError } from '../api/apiClient';
 
 export type TicketDetailStatus = 'loading' | 'success' | 'error' | 'not_found';
 
@@ -11,18 +13,21 @@ interface Result {
 }
 
 /**
- * Simulates an async ticket fetch keyed by ticketId.
+ * Fetches a ticket from the live Express backend by its MongoDB ObjectId.
  *
- * - Returns `status: 'loading'` for 400 ms (simulates network round-trip).
- * - Returns `status: 'success'` with the matching TicketDetail when found.
- * - Returns `status: 'not_found'` for IDs not present in the mock dataset.
- * - Returns `status: 'error'` immediately when ticketId is empty.
+ * Integration path:
+ *   GET /tickets/:ticketId  →  apiClient.fetchTicket()
+ *                           →  adapters.adaptTicket()
+ *                           →  TicketDetail (workspace.types.ts)
  *
- * BACKEND SWAP: replace the setTimeout body with a real fetch call:
- *   const res = await fetch(`/api/tickets/${ticketId}`);
- *   if (res.status === 404) return { data: null, status: 'not_found' };
- *   if (!res.ok)            return { data: null, status: 'error' };
- *   return { data: await res.json(), status: 'success' };
+ * Status lifecycle:
+ *   'loading'   — fetch in-flight; TicketWorkspace shows spinner
+ *   'success'   — ticket found and adapted; workspace renders
+ *   'not_found' — backend returned 404; workspace shows not-found banner
+ *   'error'     — network failure or unexpected status; workspace shows retry
+ *
+ * Note: ticketId must be a MongoDB ObjectId string (e.g. "665000000000000000000010").
+ * The seeded ticket ID is available in Backend/src/scripts/seed.ts TICKET_ID.
  */
 export function useTicketDetail(ticketId: string): Result {
   const [result, setResult] = useState<Result>({ data: null, status: 'loading' });
@@ -34,20 +39,23 @@ export function useTicketDetail(ticketId: string): Result {
     setResult({ data: null, status: 'loading' });
 
     let cancelled = false;
-    const timer = setTimeout(() => {
-      if (cancelled) return;
-      const ticket = mockTicketsById[ticketId] ?? null;
-      setResult(
-        ticket
-          ? { data: ticket, status: 'success' }
-          : { data: null, status: 'not_found' }
-      );
-    }, 400);
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    (async () => {
+      try {
+        const raw = await fetchTicket(ticketId);
+        if (cancelled) return;
+        setResult({ data: adaptTicket(raw), status: 'success' });
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setResult({ data: null, status: 'not_found' });
+        } else {
+          setResult({ data: null, status: 'error' });
+        }
+      }
+    })();
+
+    return () => { cancelled = true; };
   }, [ticketId]);
 
   if (!ticketId) {

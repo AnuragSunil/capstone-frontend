@@ -19,26 +19,21 @@ import Form from 'react-bootstrap/Form';
 import Alert from 'react-bootstrap/Alert';
 import type { TicketDetail, TicketStatus, TicketPriority, UserRef } from '../../types/workspace.types';
 import UserAvatar from '../shared/UserAvatar';
+import { fetchUsers } from '../../api/apiClient';
 
 interface Props {
   ticket: TicketDetail;
   canEdit: boolean;
   currentUserId: string;
   currentUserName: string;
+  /** Controlled follow state from parent — when provided, overrides local state */
+  isFollowing?: boolean;
   onUpdate: (changes: Partial<TicketDetail>) => Promise<void>;
-  /** Called when the Follow button is toggled; parent can persist this */
+  /** Called when the Follow button is toggled; receives the new intended state */
   onFollowToggle?: (following: boolean) => void;
   /** Called when "Link Related Record" is clicked — parent should open a picker */
   onLinkRecord?: () => void;
 }
-
-// Mock agent roster — replace with API when available
-const AGENT_ROSTER: UserRef[] = [
-  { id: 'agent-07', name: 'Anurag Sunil' },
-  { id: 'agent-12', name: 'Divya Krishnan' },
-  { id: 'agent-03', name: 'Rahul Mehra' },
-  { id: 'agent-15', name: 'Sanya Kapoor' },
-];
 
 const STATUS_OPTIONS: TicketStatus[]   = ['open', 'pending', 'resolved', 'closed'];
 const PRIORITY_OPTIONS: TicketPriority[] = ['low', 'medium', 'high', 'urgent'];
@@ -71,6 +66,7 @@ const TicketSidePanel: React.FC<Props> = ({
   canEdit,
   currentUserId,
   currentUserName,
+  isFollowing: isFollowingProp,
   onUpdate,
   onFollowToggle,
   onLinkRecord,
@@ -83,18 +79,42 @@ const TicketSidePanel: React.FC<Props> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuc,  setSaveSuc]  = useState(false);
   const [slaDisplay, setSlaDisplay] = useState(() => slaCountdown(ticket.sla.dueAt));
-  const [isFollowing, setIsFollowing] = useState(false);
+  // Use controlled value from parent when provided; fall back to local state
+  const [localFollowing, setLocalFollowing] = useState(false);
+  const isFollowing = isFollowingProp !== undefined ? isFollowingProp : localFollowing;
 
   // Assignee search state
-  const [showAssigneeSearch, setShowAssigneeSearch] = useState(false);
-  const [assigneeQuery, setAssigneeQuery] = useState('');
-  const assigneeRef = useRef<HTMLDivElement>(null);
+  const [showAssigneeSearch, setShowAssigneeSearch]   = useState(false);
+  const [assigneeQuery,      setAssigneeQuery]         = useState('');
+  const [assigneeActiveIdx,  setAssigneeActiveIdx]     = useState(0);
+  const [agentResults,       setAgentResults]          = useState<UserRef[]>([]);
+  const [agentSearchLoading, setAgentSearchLoading]    = useState(false);
+  const assigneeRef      = useRef<HTMLDivElement>(null);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Refresh SLA countdown every minute
   useEffect(() => {
     const id = setInterval(() => setSlaDisplay(slaCountdown(ticket.sla.dueAt)), 60_000);
     return () => clearInterval(id);
   }, [ticket.sla.dueAt]);
+
+  // Fetch agents from live API whenever assigneeQuery changes
+  useEffect(() => {
+    if (!showAssigneeSearch) { setAgentResults([]); return; }
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(async () => {
+      setAgentSearchLoading(true);
+      try {
+        const users = await fetchUsers(assigneeQuery);
+        setAgentResults(users.map((u) => ({ id: u.id, name: u.name })));
+      } catch {
+        // Keep previous results on network error
+      } finally {
+        setAgentSearchLoading(false);
+      }
+    }, 200);
+    return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); };
+  }, [assigneeQuery, showAssigneeSearch]);
 
   // Close assignee dropdown on outside click
   useEffect(() => {
@@ -161,13 +181,19 @@ const TicketSidePanel: React.FC<Props> = ({
 
   const handleFollowToggle = () => {
     const next = !isFollowing;
-    setIsFollowing(next);
+    // Update local state only when not controlled
+    if (isFollowingProp === undefined) setLocalFollowing(next);
     onFollowToggle?.(next);
   };
 
-  const filteredAgents = AGENT_ROSTER.filter((a) =>
-    a.name.toLowerCase().includes(assigneeQuery.toLowerCase())
-  );
+  const filteredAgents = agentResults;
+
+  // Reset active index when filtered list changes
+  const prevFilteredCount = useRef(filteredAgents.length);
+  if (prevFilteredCount.current !== filteredAgents.length) {
+    prevFilteredCount.current = filteredAgents.length;
+    setAssigneeActiveIdx(0);
+  }
 
   return (
     <aside className="ticket-side-panel" aria-label="Ticket information">
@@ -305,19 +331,52 @@ const TicketSidePanel: React.FC<Props> = ({
               size="sm" type="search"
               placeholder="Search agent…"
               value={assigneeQuery}
-              onChange={(e) => setAssigneeQuery(e.target.value)}
+              onChange={(e) => { setAssigneeQuery(e.target.value); setAssigneeActiveIdx(0); }}
               aria-label="Search for agent to assign"
+              aria-activedescendant={filteredAgents.length > 0 ? `assignee-option-${assigneeActiveIdx}` : undefined}
               autoFocus
+              disabled={agentSearchLoading}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setShowAssigneeSearch(false);
+                  setAssigneeQuery('');
+                  return;
+                }
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setAssigneeActiveIdx((i) => Math.min(i + 1, filteredAgents.length - 1));
+                  return;
+                }
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setAssigneeActiveIdx((i) => Math.max(i - 1, 0));
+                  return;
+                }
+                if (e.key === 'Enter' && filteredAgents.length > 0) {
+                  e.preventDefault();
+                  assignTo(filteredAgents[assigneeActiveIdx]);
+                }
+              }}
             />
-            {filteredAgents.length > 0 && (
-              <div className="tsp-assignee-dropdown">
-                {filteredAgents.map((agent) => (
+            {agentSearchLoading && (
+              <p className="text-muted small mt-1 mb-0 px-1">
+                <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" />
+                Searching…
+              </p>
+            )}
+            {!agentSearchLoading && filteredAgents.length > 0 && (
+              <div className="tsp-assignee-dropdown" role="listbox" aria-label="Agent search results">
+                {filteredAgents.map((agent, idx) => (
                   <div
                     key={agent.id}
-                    className="tsp-assignee-option"
-                    role="button"
+                    id={`assignee-option-${idx}`}
+                    className={`tsp-assignee-option${idx === assigneeActiveIdx ? ' tsp-assignee-option--active' : ''}`}
+                    role="option"
+                    aria-selected={idx === assigneeActiveIdx}
                     tabIndex={0}
                     onClick={() => assignTo(agent)}
+                    onMouseEnter={() => setAssigneeActiveIdx(idx)}
                     onKeyDown={(e) => { if (e.key === 'Enter') assignTo(agent); }}
                   >
                     <UserAvatar name={agent.name} size={1.4} />
@@ -329,7 +388,7 @@ const TicketSidePanel: React.FC<Props> = ({
                 ))}
               </div>
             )}
-            {filteredAgents.length === 0 && (
+            {!agentSearchLoading && filteredAgents.length === 0 && assigneeQuery.length > 0 && (
               <p className="text-muted small mt-1 mb-0 px-1">No agents match.</p>
             )}
           </div>

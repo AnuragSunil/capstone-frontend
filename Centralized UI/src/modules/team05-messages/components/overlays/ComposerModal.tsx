@@ -4,10 +4,13 @@
 // Triggered from the TicketWorkspace action toolbar (Reply / Private Note).
 // Initial mode is set by the caller so the correct tab activates immediately.
 //
-// The modal uses size="lg" and scrollable=false so the composer always has
-// full visual weight matching the enterprise helpdesk pattern.
+// FIX: The modal header title now tracks the *active* composer mode in real
+// time. Previously it only reflected `initialMode` from props, so switching
+// tabs inside the modal left the header showing the wrong title.
+// Solution: maintain local `activeMode` state that starts from `initialMode`
+// and is updated via the `onModeChange` callback passed to ReplyComposer.
 //
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import ReplyComposer from '../Composer/ReplyComposer';
 import type { ComposerMode } from '../Composer/ModeTabs';
@@ -29,6 +32,15 @@ const ComposerModal: React.FC<Props> = ({
   onSend,
   onHide,
 }) => {
+  // Track the active mode so the header icon/title updates when the user
+  // switches tabs inside the composer.
+  const [activeMode, setActiveMode] = useState<ComposerMode>(initialMode);
+
+  // Re-sync whenever the modal is (re-)opened with a different initialMode.
+  useEffect(() => {
+    if (show) setActiveMode(initialMode);
+  }, [show, initialMode]);
+
   const handleSend: typeof onSend = async (mode, body, files) => {
     await onSend(mode, body, files);
     onHide();
@@ -48,20 +60,22 @@ const ComposerModal: React.FC<Props> = ({
       <Modal.Header closeButton>
         <Modal.Title id="composer-modal-title" style={{ fontSize: '0.9rem', fontWeight: 700 }}>
           <i
-            className={`bi ${initialMode === 'note' ? 'bi-lock me-2 text-warning' : 'bi-reply me-2 text-primary'}`}
+            className={`bi ${activeMode === 'note' ? 'bi-lock me-2 text-warning' : 'bi-reply me-2 text-primary'}`}
             aria-hidden="true"
           />
-          {initialMode === 'note' ? 'Add Private Note' : 'Reply to Customer'}
+          {activeMode === 'note' ? 'Add Private Note' : 'Reply to Customer'}
         </Modal.Title>
       </Modal.Header>
 
       <Modal.Body>
-        {/* ReplyComposer is reused unchanged — the modal provides the SCR-5.2 context */}
+        {/* ReplyComposer reports mode changes back via onModeChange so the
+            header icon and title stay in sync with the active tab. */}
         <ReplyComposer
           ticketId={ticketId}
           canReply={canReply}
           onSend={handleSend}
           initialMode={initialMode}
+          onModeChange={setActiveMode}
         />
       </Modal.Body>
     </Modal>

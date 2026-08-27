@@ -19,10 +19,11 @@
 //   no-access — permission-limited empty state
 //   normal    — filterable table
 //
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import Form from 'react-bootstrap/Form';
 
-import { mockTicketList } from '../mocks/mockTicket';
+import { fetchTicketList } from '../api/apiClient';
+import { adaptTicket } from '../api/adapters';
 import StatusBadge from '../components/shared/StatusBadge';
 import PriorityBadge from '../components/shared/PriorityBadge';
 import type { TicketStatus, TicketPriority, TicketDetail } from '../types/workspace.types';
@@ -70,8 +71,20 @@ interface Props {
 }
 
 const TicketListPage: React.FC<Props> = ({ onSelectTicket }) => {
-  // Simulate loaded state; replace with useQuery/useEffect + API call
-  const [listState] = useState<ListState>({ status: 'success', tickets: mockTicketList });
+  const [listState, setListState] = useState<ListState>({ status: 'loading', tickets: [] });
+
+  const loadTickets = useCallback(async () => {
+    setListState({ status: 'loading', tickets: [] });
+    try {
+      const result = await fetchTicketList({ limit: 50 });
+      const adapted = result.items.map((raw) => adaptTicket(raw));
+      setListState({ status: 'success', tickets: adapted });
+    } catch {
+      setListState({ status: 'error', tickets: [] });
+    }
+  }, []);
+
+  useEffect(() => { loadTickets(); }, [loadTickets]);
 
   const [search,          setSearch]          = useState('');
   const [statusFilters,   setStatusFilters]   = useState<Set<TicketStatus>>(new Set(ALL_STATUSES));
@@ -129,7 +142,7 @@ const TicketListPage: React.FC<Props> = ({ onSelectTicket }) => {
         <div className="ticket-list-page__error">
           <i className="bi bi-wifi-off display-4 text-muted" aria-hidden="true" />
           <p className="mb-2">Couldn't load conversations.</p>
-          <button className="btn btn-sm btn-outline-secondary">Retry</button>
+          <button className="btn btn-sm btn-outline-secondary" onClick={loadTickets}>Retry</button>
         </div>
       </div>
     );

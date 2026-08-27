@@ -1,0 +1,397 @@
+{
+  "info": {
+    "name": "Team 5 — Ticket Workspace & Collaboration",
+    "_postman_id": "team5-ticket-workspace-v2",
+    "description": "Complete API collection for Team 5 (WRK-US-001 → WRK-US-006).\n\nAuth is external — paste your JWT into the {{accessToken}} collection variable. Every request automatically sends it as Bearer {{accessToken}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl",     "value": "http://localhost:5000",              "type": "string" },
+    { "key": "accessToken", "value": "PASTE_YOUR_JWT_HERE",               "type": "string" },
+    { "key": "ticketId",    "value": "665000000000000000000010",           "type": "string" },
+    { "key": "tenantId",    "value": "665000000000000000000001",           "type": "string" },
+    { "key": "agentAId",    "value": "665000000000000000000020",           "type": "string" },
+    { "key": "agentBId",    "value": "665000000000000000000021",           "type": "string" },
+    { "key": "customerId",  "value": "665000000000000000000030",           "type": "string" },
+    { "key": "messageId",   "value": "",                                   "type": "string" },
+    { "key": "attachmentId","value": "",                                   "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "🎫 Tickets (SCR-5.1 / SCR-5.5)",
+      "item": [
+        {
+          "name": "Get Ticket by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tickets/{{ticketId}}"
+          }
+        },
+        {
+          "name": "Update Ticket (priority + tags)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"URGENT\",\n  \"tags\": [\"portal\", \"auth\", \"escalated\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "Assign + Transition (resolve ticket)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": \"{{agentBId}}\",\n  \"status\": \"IN_PROGRESS\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "💬 Messages — Reply & Private Note (SCR-5.2)",
+      "item": [
+        {
+          "name": "WRK-US-001 — Send Public Reply",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success && r.data && r.data._id) {",
+                  "  pm.collectionVariables.set('messageId', r.data._id);",
+                  "  pm.test('Reply created', () => pm.response.to.have.status(201));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/messages",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageType\": \"AGENT_REPLY\",\n  \"channel\": \"EMAIL\",\n  \"subject\": \"Re: Cannot access customer portal\",\n  \"bodyText\": \"Hi, we have resolved your issue. Please try logging in again.\",\n  \"bodyHtml\": \"<p>Hi, we have resolved your issue. Please try logging in again.</p>\",\n  \"recipientEmails\": [\"customer@example.com\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "WRK-US-002 — Add Private Note",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/messages",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageType\": \"PRIVATE_NOTE\",\n  \"channel\": \"PORTAL\",\n  \"bodyText\": \"Internal: auth service logs showed session token mismatch. Fixed by token invalidation.\",\n  \"mentionedUserIds\": [\"{{agentBId}}\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "WRK-US-003 — Private Note with @mention",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/messages",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageType\": \"PRIVATE_NOTE\",\n  \"channel\": \"PORTAL\",\n  \"bodyText\": \"@bob — can you double-check the password reset flow?\",\n  \"mentionedUserIds\": [\"{{agentBId}}\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "List All Messages",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}/messages?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["tickets", "{{ticketId}}", "messages"],
+              "query": [
+                { "key": "page",  "value": "1"  },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Public Messages Only",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}/messages?visibility=PUBLIC",
+              "host": ["{{baseUrl}}"],
+              "path": ["tickets", "{{ticketId}}", "messages"],
+              "query": [
+                { "key": "visibility", "value": "PUBLIC" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Private Notes Only",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}/messages?visibility=INTERNAL&messageType=PRIVATE_NOTE",
+              "host": ["{{baseUrl}}"],
+              "path": ["tickets", "{{ticketId}}", "messages"],
+              "query": [
+                { "key": "visibility",   "value": "INTERNAL"     },
+                { "key": "messageType",  "value": "PRIVATE_NOTE" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Message by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/messages/{{messageId}}"
+          }
+        },
+        {
+          "name": "Delete Message",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/messages/{{messageId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "📎 Attachments (SCR-5.4) — WRK-US-006",
+      "item": [
+        {
+          "name": "Upload Attachment (create record)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.success && r.data && r.data._id) {",
+                  "  pm.collectionVariables.set('attachmentId', r.data._id);",
+                  "  pm.test('Attachment created', () => pm.response.to.have.status(201));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticketId\": \"{{ticketId}}\",\n  \"fileName\": \"error-screenshot.png\",\n  \"mimeType\": \"image/png\",\n  \"size\": 204800,\n  \"storageProvider\": \"S3\",\n  \"storageKey\": \"tenants/{{tenantId}}/tickets/{{ticketId}}/error-screenshot.png\",\n  \"checksum\": \"sha256:abc123\",\n  \"visibility\": \"PUBLIC\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Ticket Attachments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/attachments/tickets/{{ticketId}}"
+          }
+        },
+        {
+          "name": "Get Attachment by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/attachments/{{attachmentId}}"
+          }
+        },
+        {
+          "name": "Update Attachment Visibility → INTERNAL",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/attachments/{{attachmentId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"visibility\": \"INTERNAL\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Scan Status → SAFE",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/attachments/{{attachmentId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scanStatus\": \"SAFE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Attachment",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/attachments/{{attachmentId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "📋 Activity Timeline (SCR-5.3 / SCR-5.5) — WRK-US-005",
+      "item": [
+        {
+          "name": "Get All Activities",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}/activities?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["tickets", "{{ticketId}}", "activities"],
+              "query": [
+                { "key": "page",  "value": "1"  },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter Activities by Event Type",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}/activities?eventType=REPLY_ADDED",
+              "host": ["{{baseUrl}}"],
+              "path": ["tickets", "{{ticketId}}", "activities"],
+              "query": [
+                { "key": "eventType", "value": "REPLY_ADDED" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter Activities by Source (AUTOMATION)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}/activities?source=AUTOMATION",
+              "host": ["{{baseUrl}}"],
+              "path": ["tickets", "{{ticketId}}", "activities"],
+              "query": [
+                { "key": "source", "value": "AUTOMATION" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📝 Draft — Auto-save (SCR-5.2) — WRK-US-004",
+      "item": [
+        {
+          "name": "Save / Update Draft (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"REPLY\",\n  \"bodyText\": \"Hi, I'm still working on this...\",\n  \"bodyHtml\": \"<p>Hi, I'm still working on this...</p>\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Draft",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/draft"
+          }
+        },
+        {
+          "name": "Discard Draft (DELETE)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/draft"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👁 Watchers (SCR-5.1)",
+      "item": [
+        {
+          "name": "Add Watcher (self)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/watchers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notificationLevel\": \"ALL\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Add Watcher (specific user)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/watchers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{agentBId}}\",\n  \"notificationLevel\": \"MENTIONS_ONLY\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Watchers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/watchers"
+          }
+        },
+        {
+          "name": "Update Watcher Notification Level",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/watchers/{{agentBId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notificationLevel\": \"NONE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Remove Watcher",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/tickets/{{ticketId}}/watchers/{{agentBId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "🏥 Health",
+      "item": [
+        {
+          "name": "Health Check (public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/"
+          }
+        }
+      ]
+    }
+  ]
+}
