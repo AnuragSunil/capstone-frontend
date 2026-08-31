@@ -253,8 +253,5 @@ The frontend and backend use different casing. The adapter layer handles this au
 
 | File | Description |
 |------|-------------|
-| [`docs/team5-integration.md`](docs/team5-integration.md) | Complete integration handoff — all routes, DTOs, enum maps, adapter guide, FAQ |
-| [`docs/TEAM5_FRONTEND_ARCHITECTURE.md`](docs/TEAM5_FRONTEND_ARCHITECTURE.md) | Component tree, state ownership, overlay system |
-| [`docs/BACKEND_INTEGRATION_GUIDE.md`](docs/BACKEND_INTEGRATION_GUIDE.md) | Backend setup and endpoint reference |
-| [`docs/TEAM5_CHANGELOG.md`](docs/TEAM5_CHANGELOG.md) | Full change history |
+| [`docs/REFERENCE.md`](docs/REFERENCE.md) | Single reference doc — routes, enums, adapters, env vars, seed IDs, known limitations |
 | [`Mock Data/postman_collection.json`](Mock%20Data/postman_collection.json) | Postman collection for manual API testing |
